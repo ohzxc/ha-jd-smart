@@ -25,6 +25,7 @@ from .api import (
 )
 from .const import (
     CONF_COOKIE,
+    CONF_DEVICE_CATEGORY,
     CONF_TGT,
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
@@ -57,6 +58,7 @@ class JdSmartCoordinator(DataUpdateCoordinator[JdSmartSnapshot]):
         client: JdSmartClient,
         feed_id: str,
         device_name: str | None,
+        device_category: str | None = None,
     ) -> None:
         """Initialize coordinator."""
         super().__init__(
@@ -69,9 +71,26 @@ class JdSmartCoordinator(DataUpdateCoordinator[JdSmartSnapshot]):
         self.client = client
         self.feed_id = feed_id
         self.device_name = device_name
+        self.device_category = device_category
         self._fast_poll_cancel: Callable[[], None] | None = None
         self._token_refresh_lock = asyncio.Lock()
         self._consecutive_update_failures = 0
+
+    @property
+    def is_air_conditioner(self) -> bool:
+        """Return True if this device is an air conditioner."""
+        if self.device_category is None:
+            return True  # Legacy default
+        lower = self.device_category.lower()
+        return any(kw in lower for kw in ("空调", "air condition", "ac"))
+
+    @property
+    def is_plug(self) -> bool:
+        """Return True if this device is a smart plug."""
+        if self.device_category is None:
+            return False  # Legacy default
+        lower = self.device_category.lower()
+        return any(kw in lower for kw in ("插座", "插排", "plug", "socket", "outlet"))
 
     async def _async_update_data(self) -> JdSmartSnapshot:
         """Fetch latest snapshot."""
