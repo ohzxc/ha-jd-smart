@@ -1,21 +1,22 @@
 # JD Smart for Home Assistant
 
-Unofficial Home Assistant custom integration for air conditioners controlled through the JD Smart / JD Xiaojia app.
+Unofficial Home Assistant custom integration for JD Smart / JD Xiaojia devices, currently supporting air conditioners and smart plugs.
 
-This repository packages the JD Smart air-conditioner control API as a Home Assistant custom integration. It is not affiliated with JD.com, JD Smart, JD Xiaojia, or Home Assistant.
+This repository packages the JD Smart control API as a Home Assistant custom integration. It is not affiliated with JD.com, JD Smart, JD Xiaojia, or Home Assistant.
 
 [简体中文 README](README_zh-Hans.md)
 
 ## Purpose
 
-This repository is for users who own an air conditioner controlled through the JD Smart / JD Xiaojia app and can extract session values from a local app traffic capture. This does not mean JD-branded air conditioners only; it means air conditioners connected to JD Smart / JD Xiaojia, such as KFR 35GW style wall-mounted units.
+This repository is for users who own devices (air conditioners, smart plugs, etc.) controlled through the JD Smart / JD Xiaojia app and can extract session values from a local app traffic capture.
 
 ## Features
 
-- Climate entity for power, HVAC mode, target temperature, fan speed, vertical swing, and sleep preset.
-- Switch entities for backlight, display, and powerful mode.
-- Select entity for horizontal swing direction.
-- Sensor entities for current temperature, humidity, and diagnostic values.
+- Climate entity for power, HVAC mode, target temperature, fan speed, vertical swing, and sleep preset (air conditioners).
+- Switch entity for power on/off (smart plugs).
+- Switch entities for backlight, display, and powerful mode (air conditioners).
+- Select entity for horizontal swing direction (air conditioners).
+- Sensor entities for current temperature, humidity, and diagnostic values (air conditioners).
 - Config flow UI.
 - `tgt` token refresh support.
 
@@ -63,7 +64,7 @@ Settings -> Devices & services -> Add integration -> JD Smart
 
 You need values from a working JD Smart / JD Xiaojia mobile app session. You can capture HTTPS traffic with a tool such as Stream, Proxyman, Charles, HTTP Toolkit, or mitmproxy.
 
-Open the air conditioner page and capture a successful request to:
+Open the device page and capture a successful request to:
 
 ```text
 https://api.smart.jd.com/c/service/integration/v1/getDeviceSnapshot_v1
@@ -71,7 +72,7 @@ https://api.smart.jd.com/c/service/integration/v1/getDeviceSnapshot_v1
 
 Use values from the same request whenever possible. You do not need to enter
 `feed_id` manually. After authentication, the integration fetches the available
-devices and lets you select one or more air conditioners. Devices that are
+devices and lets you select one or more devices. Devices that are
 already configured are hidden from the selection list.
 
 `cookie`
@@ -121,6 +122,8 @@ The request `User-Agent` header.
 
 ## Entities
 
+### Air conditioners
+
 The climate entity supports power, HVAC mode, target temperature, current temperature, current humidity, fan speed, vertical swing, and sleep preset. The target temperature range is 18-32 C with 1 C steps.
 
 Switch entities include backlight, display, and powerful mode.
@@ -128,6 +131,10 @@ Switch entities include backlight, display, and powerful mode.
 The select entity controls horizontal swing direction.
 
 Sensor entities include current temperature, current humidity, TVOC, runtime counters, speaker raw value, MDP mode, protection state, and other diagnostic values.
+
+### Smart plugs
+
+A switch entity controls power on/off for the smart plug.
 
 ## Disclaimer
 

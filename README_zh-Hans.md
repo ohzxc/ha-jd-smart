@@ -1,21 +1,22 @@
 # 京东小家 for Home Assistant
 
-这是一个非官方 Home Assistant 自定义集成，用于接入京东小家 App 中的空调设备。
+这是一个非官方 Home Assistant 自定义集成，用于接入京东小家 App 中的设备（空调、智能插座等）。
 
-本仓库的目标是把京东小家空调控制 API 封装成 Home Assistant custom integration。它不隶属于京东、京东小家或 Home Assistant。
+本仓库的目标是把京东小家设备控制 API 封装成 Home Assistant custom integration。它不隶属于京东、京东小家或 Home Assistant。
 
 [English README](README.md)
 
 ## 用途
 
-这个仓库适合已经拥有通过京东小家操控的空调，并且可以从 App 本地抓包中提取会话信息的用户。这里的空调不是指京东品牌空调，而是指接入京东小家的空调设备，例如 KFR 35GW 这类壁挂式空调。
+这个仓库适合已经拥有通过京东小家操控的设备（空调、智能插座等），并且可以从 App 本地抓包中提取会话信息的用户。
 
 ## 功能
 
-- 空调实体：开关、模式、目标温度、风速、上下风、睡眠模式。
-- 开关实体：背光灯、屏显、强力。
-- 选择实体：左右风。
-- 传感器：当前温度、当前湿度和若干诊断值。
+- 空调实体：开关、模式、目标温度、风速、上下风、睡眠模式（空调）。
+- 开关实体：电源开关（智能插座）。
+- 开关实体：背光灯、屏显、强力（空调）。
+- 选择实体：左右风（空调）。
+- 传感器：当前温度、当前湿度和若干诊断值（空调）。
 - 支持 UI 配置流程。
 - 支持 `tgt` token 刷新。
 
@@ -61,13 +62,13 @@ config/custom_components/jd_smart/
 
 需要从一个可正常使用的京东小家 App 会话中获取请求参数。可以使用 Stream、Proxyman、Charles、HTTP Toolkit 或 mitmproxy 等工具抓取 HTTPS 请求。
 
-请打开空调页面并抓取成功调用：
+请打开设备页面并抓取成功调用：
 
 ```text
 https://api.smart.jd.com/c/service/integration/v1/getDeviceSnapshot_v1
 ```
 
-尽量从同一次请求中复制所有字段。不需要手动填写 `feed_id`。认证通过后，集成会自动拉取设备列表，并允许一次选择一个或多个空调设备；已经配置过的设备不会再出现在选择列表中。
+尽量从同一次请求中复制所有字段。不需要手动填写 `feed_id`。认证通过后，集成会自动拉取设备列表，并允许一次选择一个或多个设备；已经配置过的设备不会再出现在选择列表中。
 
 `cookie`
 
@@ -115,6 +116,8 @@ https://api.smart.jd.com/c/service/integration/v1/getDeviceSnapshot_v1
 
 ## 实体
 
+### 空调
+
 空调实体支持电源、模式、目标温度、当前温度、当前湿度、风速、上下风和睡眠模式。目标温度范围为 18-32 摄氏度，步进 1 摄氏度。
 
 开关实体包括背光灯、屏显和强力。
@@ -122,6 +125,10 @@ https://api.smart.jd.com/c/service/integration/v1/getDeviceSnapshot_v1
 选择实体用于左右风。
 
 传感器实体包括当前温度、当前湿度，以及 TVOC、运行时间、蜂鸣器原始值、MDP 模式、保护状态等诊断值。
+
+### 智能插座
+
+开关实体控制智能插座的电源开关。
 
 ## 免责声明
 
