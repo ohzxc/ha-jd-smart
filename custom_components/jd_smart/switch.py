@@ -72,14 +72,22 @@ class JdSmartSwitch(JdSmartEntity, SwitchEntity):
         super().__init__(coordinator, description.key)
         self.entity_description = description
         self._attr_translation_key = description.translation_key
+        self._cached_is_on: bool | None = None
 
     @property
     def is_on(self) -> bool | None:
         """Return switch state."""
         value = self.streams.get(self.entity_description.stream_id)
-        if value == "":
-            return None
-        return value == "1"
+        if value == "1":
+            self._cached_is_on = True
+            return True
+        if value == "0":
+            self._cached_is_on = False
+            return False
+        # Stream value is empty or missing — return last known state
+        # to avoid flickering when the API does not consistently
+        # report Power on every poll.
+        return self._cached_is_on
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         """Turn switch on."""
