@@ -21,7 +21,7 @@ class JdSmartSwitchDescription(SwitchEntityDescription):
     stream_id: str
 
 
-SWITCHES: tuple[JdSmartSwitchDescription, ...] = (
+AC_SWITCHES: tuple[JdSmartSwitchDescription, ...] = (
     JdSmartSwitchDescription(
         key="bglight", stream_id="bglight", translation_key="backlight"
     ),
@@ -33,6 +33,12 @@ SWITCHES: tuple[JdSmartSwitchDescription, ...] = (
     ),
 )
 
+PLUG_SWITCH = JdSmartSwitchDescription(
+    key="smart_plug",
+    stream_id="Power",
+    translation_key="smart_plug",
+)
+
 
 async def async_setup_entry(
     hass: HomeAssistant,
@@ -40,11 +46,16 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up JD Smart switches."""
-    async_add_entities(
-        JdSmartSwitch(coordinator, description)
-        for coordinator in entry.runtime_data.coordinators.values()
-        for description in SWITCHES
-    )
+    entities: list[JdSmartSwitch] = []
+    for coordinator in entry.runtime_data.coordinators.values():
+        if coordinator.is_air_conditioner:
+            entities.extend(
+                JdSmartSwitch(coordinator, description)
+                for description in AC_SWITCHES
+            )
+        elif coordinator.is_plug:
+            entities.append(JdSmartSwitch(coordinator, PLUG_SWITCH))
+    async_add_entities(entities)
 
 
 class JdSmartSwitch(JdSmartEntity, SwitchEntity):
