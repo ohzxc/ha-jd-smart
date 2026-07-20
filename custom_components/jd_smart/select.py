@@ -41,6 +41,7 @@ async def async_setup_entry(
     async_add_entities(
         JdSmartSelect(coordinator, description)
         for coordinator in entry.runtime_data.coordinators.values()
+        if coordinator.is_air_conditioner
         for description in SELECTS
     )
 

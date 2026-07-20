@@ -66,6 +66,7 @@ async def async_setup_entry(
     async_add_entities(
         JdSmartClimate(coordinator)
         for coordinator in entry.runtime_data.coordinators.values()
+        if coordinator.is_air_conditioner
     )
 
 
