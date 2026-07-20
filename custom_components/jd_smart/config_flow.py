@@ -27,6 +27,7 @@ from .const import (
     CONF_APP_VERSION,
     CONF_CHANNEL,
     CONF_COOKIE,
+    CONF_DEVICE_CATEGORY,
     CONF_DEVICE_NAME,
     CONF_DEVICES,
     CONF_DEVICE_ID,
@@ -367,6 +368,7 @@ class JdSmartAcConfigFlow(ConfigFlow, domain=DOMAIN):
                         {
                             CONF_FEED_ID: device.feed_id,
                             CONF_DEVICE_NAME: device.name,
+                            CONF_DEVICE_CATEGORY: device.category_name,
                         }
                         for device in selected_devices
                     ],
@@ -490,6 +492,7 @@ def _merge_entry_devices(
         devices[device.feed_id] = {
             CONF_FEED_ID: device.feed_id,
             CONF_DEVICE_NAME: device.name,
+            CONF_DEVICE_CATEGORY: device.category_name,
         }
 
     merged_devices = list(devices.values())
