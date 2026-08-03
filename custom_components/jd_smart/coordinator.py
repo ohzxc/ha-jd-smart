@@ -31,6 +31,7 @@ from .const import (
     DOMAIN,
     FAST_POLL_DURATION,
     FAST_POLL_INTERVAL,
+    FIRST_REFRESH_RETRY_DELAY,
     LOGGER,
     UPDATE_AUTH_FAILURE_THRESHOLD,
 )
@@ -95,32 +96,59 @@ class JdSmartCoordinator(DataUpdateCoordinator[JdSmartSnapshot]):
     async def _async_update_data(self) -> JdSmartSnapshot:
         """Fetch latest snapshot."""
         digest = self.data.digest if self.data else ""
-        try:
-            snapshot = await self.client.async_get_snapshot(self.feed_id, digest)
-            self._consecutive_update_failures = 0
-            return snapshot
-        except JdSmartAuthError:
-            LOGGER.info("JD Smart snapshot authentication failed; refreshing token")
+        # The first refresh happens right after HA (re)starts, when the
+        # API can transiently fail (e.g. due to burst traffic). Retry
+        # once before surfacing an error to avoid noisy ERROR logs.
+        attempts = 2 if self.data is None else 1
+        for attempt in range(attempts):
             try:
-                await self._async_refresh_token()
-                snapshot = await self.client.async_get_snapshot(self.feed_id, digest)
+                snapshot = await self.client.async_get_snapshot(
+                    self.feed_id, digest
+                )
                 self._consecutive_update_failures = 0
                 return snapshot
-            except JdSmartAuthError as refresh_err:
-                self._async_create_reauth_notification()
-                raise ConfigEntryAuthFailed from refresh_err
-            except JdSmartCannotConnectError as refresh_err:
+            except JdSmartAuthError:
+                LOGGER.info("JD Smart snapshot authentication failed; refreshing token")
+                try:
+                    await self._async_refresh_token()
+                    snapshot = await self.client.async_get_snapshot(
+                        self.feed_id, digest
+                    )
+                    self._consecutive_update_failures = 0
+                    return snapshot
+                except JdSmartAuthError as refresh_err:
+                    self._async_create_reauth_notification()
+                    raise ConfigEntryAuthFailed from refresh_err
+                except JdSmartCannotConnectError as refresh_err:
+                    if self.data is None:
+                        raise ConfigEntryNotReady from refresh_err
+                    await self._async_handle_update_failure(refresh_err)
+                except JdSmartError as refresh_err:
+                    await self._async_handle_update_failure(refresh_err)
+            except JdSmartCannotConnectError as err:
                 if self.data is None:
-                    raise ConfigEntryNotReady from refresh_err
-                await self._async_handle_update_failure(refresh_err)
-            except JdSmartError as refresh_err:
-                await self._async_handle_update_failure(refresh_err)
-        except JdSmartCannotConnectError as err:
-            if self.data is None:
-                raise ConfigEntryNotReady from err
-            await self._async_handle_update_failure(err)
-        except JdSmartError as err:
-            await self._async_handle_update_failure(err)
+                    if attempt < attempts - 1:
+                        LOGGER.warning(
+                            "JD Smart first snapshot fetch failed; "
+                            "retrying once: feed_id=%s, error=%s",
+                            self.feed_id,
+                            err,
+                        )
+                        await asyncio.sleep(FIRST_REFRESH_RETRY_DELAY)
+                        continue
+                    raise ConfigEntryNotReady from err
+                await self._async_handle_update_failure(err)
+            except JdSmartError as err:
+                if self.data is None and attempt < attempts - 1:
+                    LOGGER.warning(
+                        "JD Smart first snapshot fetch failed; "
+                        "retrying once: feed_id=%s, error=%s",
+                        self.feed_id,
+                        err,
+                    )
+                    await asyncio.sleep(FIRST_REFRESH_RETRY_DELAY)
+                    continue
+                await self._async_handle_update_failure(err)
         raise UpdateFailed("Unable to update JD Smart")
 
     async def async_control_streams(self, commands: dict[str, object]) -> None:
