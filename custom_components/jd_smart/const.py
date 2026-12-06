@@ -12,6 +12,10 @@ FAST_POLL_DURATION = timedelta(seconds=10)
 # Delay before retrying a transient failure on the first coordinator
 # refresh (e.g. right after a Home Assistant restart).
 FIRST_REFRESH_RETRY_DELAY = 2.0
+# Only refreshing after the cloud rejects a poll means the token already
+# expired once, and a token that sat unused past the server side refresh
+# window cannot be renewed at all. Extend it on a schedule instead.
+PROACTIVE_REFRESH_INTERVAL = timedelta(hours=12)
 
 CONF_APP_VERSION = "app_version"
 CONF_CHANNEL = "channel"

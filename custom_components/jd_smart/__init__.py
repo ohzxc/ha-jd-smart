@@ -5,6 +5,7 @@ from __future__ import annotations
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.event import async_track_time_interval
 
 from .api import JdSmartCredentials, JdSmartDeviceProfile, JdSmartClient
 from .const import (
@@ -30,6 +31,8 @@ from .const import (
     DEFAULT_PLATFORM,
     DEFAULT_PLATFORM_VERSION,
     DEFAULT_USER_AGENT,
+    LOGGER,
+    PROACTIVE_REFRESH_INTERVAL,
 )
 from .coordinator import JdSmartConfigEntry, JdSmartCoordinator, JdSmartRuntimeData
 
@@ -81,8 +84,37 @@ async def async_setup_entry(hass: HomeAssistant, entry: JdSmartConfigEntry) -> b
         client=client,
         coordinators=coordinators,
     )
+    _async_setup_proactive_refresh(hass, entry, coordinators)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
+
+
+def _async_setup_proactive_refresh(
+    hass: HomeAssistant,
+    entry: JdSmartConfigEntry,
+    coordinators: dict[str, JdSmartCoordinator],
+) -> None:
+    """Extend the login token before the cloud side session expires."""
+    if not coordinators:
+        return
+    primary = next(iter(coordinators.values()))
+
+    async def _async_refresh(_now=None) -> None:
+        """Refresh the token and validate it with one poll."""
+        try:
+            await primary._async_refresh_token()
+            await primary.async_request_refresh()
+            LOGGER.info("JD Smart proactive token refresh completed")
+        except Exception as err:  # noqa: BLE001
+            LOGGER.warning("JD Smart proactive token refresh failed: %s", err)
+
+    entry.async_on_unload(
+        async_track_time_interval(hass, _async_refresh, PROACTIVE_REFRESH_INTERVAL)
+    )
+    LOGGER.info(
+        "JD Smart proactive token refresh scheduled every %s",
+        PROACTIVE_REFRESH_INTERVAL,
+    )
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: JdSmartConfigEntry) -> bool:
