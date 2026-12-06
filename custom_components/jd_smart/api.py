@@ -694,6 +694,11 @@ class JdSmartClient:
             self._wangyin_session = await self._async_start_wangyin_handshake()
         return _encode_wangyin_session(plain_text, self._wangyin_session)
 
+    async def _request_plain(self, path: str, raw_body: str) -> dict[str, Any]:
+        """POST plain JSON to a smart endpoint (app 2.5.0 dropped Wangyin here)."""
+        url = f"{JD_SMART_BASE_URL}{path}?{urlencode(self._public_query())}"
+        return await self._request_json(url, raw_body, headers=self._headers(raw_body))
+
     async def _request_wangyin_json(
         self,
         path: str,
@@ -856,7 +861,7 @@ class JdSmartClient:
     async def async_get_devices(self) -> list[JdSmartDevice]:
         """Fetch selectable JD Smart devices."""
         raw_body = _json_dumps({"json": {"version": "2.0"}})
-        payload = await self._request_wangyin_json(DEVICE_LIST_PATH, raw_body)
+        payload = await self._request_plain(DEVICE_LIST_PATH, raw_body)
         result = payload.get("result")
         data = json.loads(result) if isinstance(result, str) else result
         devices = _parse_devices(data)
@@ -913,7 +918,7 @@ class JdSmartClient:
             commands,
         )
 
-        payload = await self._request_wangyin_json(CONTROL_PATH, raw_body)
+        payload = await self._request_plain(CONTROL_PATH, raw_body)
         result = json.loads(payload["result"])
         LOGGER.info(
             "JD Smart control result: feed_id=%s, control_ret=%s, "
