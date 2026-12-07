@@ -4,7 +4,8 @@
       "already_configured": "[%key:common::config_flow::abort::already_configured_device%]",
       "auth_refreshed": "JD Smart authentication was refreshed successfully.",
       "auth_updated": "JD Smart authentication was updated successfully.",
-      "no_devices": "No new devices were found. Already configured devices are hidden."
+      "no_devices": "No new devices were found. Already configured devices are hidden.",
+      "auth_verified": "JD Smart token refresh service is unavailable; current credentials were verified and are kept as-is."
     },
     "error": {
       "cannot_connect": "[%key:common::config_flow::error::cannot_connect%]",

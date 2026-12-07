@@ -288,16 +288,31 @@ class JdSmartAcConfigFlow(ConfigFlow, domain=DOMAIN):
         if entry is None:
             return await self.async_step_manual_auth()
 
+        data = dict(entry.data)
         try:
-            data = dict(entry.data)
             await _refresh_auth(self.hass, data)
         except JdSmartTokenRefreshError as err:
-            LOGGER.error("JD Smart token refresh failed from config flow: %s", err)
+            LOGGER.warning(
+                "JD Smart refresh auth: token refresh unavailable (%s); "
+                "validating current credentials directly",
+                err,
+            )
+            try:
+                await _fetch_devices(self.hass, data)
+            except JdSmartTokenRefreshError as err2:
+                errors, reason = "token_refresh_failed", str(err2)
+            except JdSmartAuthError as err2:
+                errors, reason = "invalid_auth", str(err2)
+            except (JdSmartCannotConnectError, JdSmartError) as err2:
+                errors, reason = "cannot_connect", str(err2)
+            else:
+                await self._async_update_auth_entries(data)
+                return self.async_abort(reason="auth_verified")
             return self.async_show_form(
                 step_id="action",
                 data_schema=_action_schema(),
-                errors={"base": "token_refresh_failed"},
-                description_placeholders={"reason": str(err)},
+                errors={"base": errors},
+                description_placeholders={"reason": reason},
             )
 
         await self._async_update_auth_entries(data)
@@ -429,12 +444,28 @@ class JdSmartAcConfigFlow(ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
         if user_input is not None:
             data = {**entry.data, **_clean_input(user_input)}
+            refresh_error = False
             try:
                 await _refresh_auth(self.hass, data)
-            except JdSmartTokenRefreshError:
-                errors["base"] = "token_refresh_failed"
+            except JdSmartTokenRefreshError as err:
+                refresh_error = True
+                LOGGER.warning(
+                    "JD Smart reauth: token refresh unavailable (%s); "
+                    "validating entered credentials directly",
+                    err,
+                )
+            if not refresh_error:
+                return self.async_update_reload_and_abort(
+                    entry,
+                    data=data,
+                    reason="auth_refreshed",
+                )
+            try:
+                await _fetch_devices(self.hass, data)
             except JdSmartAuthError:
                 errors["base"] = "invalid_auth"
+            except JdSmartTokenRefreshError:
+                errors["base"] = "token_refresh_failed"
             except JdSmartError:
                 errors["base"] = "cannot_connect"
             except Exception:  # noqa: BLE001
@@ -444,7 +475,7 @@ class JdSmartAcConfigFlow(ConfigFlow, domain=DOMAIN):
                 return self.async_update_reload_and_abort(
                     entry,
                     data=data,
-                    reason="auth_refreshed",
+                    reason="auth_updated",
                 )
 
         return self.async_show_form(
