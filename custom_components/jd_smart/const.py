@@ -41,7 +41,7 @@ DEFAULT_PLATFORM = "Android"
 DEFAULT_PLATFORM_VERSION = "14"
 DEFAULT_USER_AGENT = "android"
 
-JD_SMART_BASE_URL = "https://api.smart.jd.com"
+JD_SMART_BASE_URL = "https://gw.smart.jd.com"
 SNAPSHOT_PATH = "/c/service/integration/v1/getDeviceSnapshot_v1"
 CONTROL_PATH = "/c/service/integration/v1/controlDevice_v1"
 DEVICE_LIST_PATH = "/c/service/devmanager/v2/getDevicesAndCategory"

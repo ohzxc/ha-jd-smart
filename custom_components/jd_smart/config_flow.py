@@ -237,7 +237,14 @@ class JdSmartAcConfigFlow(ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             data = _clean_input(user_input)
             try:
-                await _refresh_auth(self.hass, data)
+                try:
+                    await _refresh_auth(self.hass, data)
+                except JdSmartTokenRefreshError as refresh_err:
+                    LOGGER.warning(
+                        "JD Smart manual auth: token refresh unavailable (%s); "
+                        "validating captured credentials directly",
+                        refresh_err,
+                    )
                 devices = await _fetch_devices(self.hass, data)
             except JdSmartTokenRefreshError:
                 errors["base"] = "token_refresh_failed"
