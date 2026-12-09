@@ -195,14 +195,33 @@ class JdSmartCoordinator(DataUpdateCoordinator[JdSmartSnapshot]):
         await self.async_request_refresh()
 
     async def _async_refresh_token(self) -> None:
-        """Refresh token and persist the refreshed values."""
+        """Refresh token and persist the refreshed values.
+
+        When the WJLogin refresh channel is unavailable server-side, the
+        stored credentials may still be valid: fall back to validating
+        them directly instead of raising a refresh-failed alert.
+        """
         async with self._token_refresh_lock:
             try:
                 new_tgt, new_cookie = await self.client.async_refresh_token()
             except JdSmartTokenRefreshError as err:
-                LOGGER.exception("JD Smart token refresh failed")
-                self._async_create_token_refresh_failed_notification(err)
-                raise
+                LOGGER.warning(
+                    "JD Smart token refresh channel unavailable (%s); "
+                    "validating current credentials directly",
+                    err,
+                )
+                try:
+                    await self.client.async_get_snapshot(self.feed_id, "")
+                except JdSmartAuthError as auth_err:
+                    self._async_create_reauth_notification()
+                    raise ConfigEntryAuthFailed from auth_err
+                except JdSmartCannotConnectError as conn_err:
+                    LOGGER.warning(
+                        "JD Smart credential validation skipped "
+                        "(cannot connect): %s",
+                        conn_err,
+                    )
+                return
             self.hass.config_entries.async_update_entry(
                 self.config_entry,
                 data={
@@ -237,22 +256,6 @@ class JdSmartCoordinator(DataUpdateCoordinator[JdSmartSnapshot]):
             ),
             title="JD Smart authentication required",
             notification_id=f"{DOMAIN}_{self.feed_id}_reauth",
-        )
-
-    @callback
-    def _async_create_token_refresh_failed_notification(self, err: Exception) -> None:
-        """Create a persistent notification for token refresh failures."""
-        reason = str(err) or err.__class__.__name__
-        persistent_notification.async_create(
-            self.hass,
-            (
-                "JD Smart failed to refresh authentication. "
-                f"Device: {self.device_name or self.feed_id}. "
-                f"Reason: {reason}. "
-                "Open Settings > Devices & services and update JD Smart authentication."
-            ),
-            title="JD Smart authentication refresh failed",
-            notification_id=f"{DOMAIN}_{self.feed_id}_token_refresh_failed",
         )
 
     def async_shutdown(self) -> None:
